@@ -25,6 +25,16 @@
   <img src="docs/images/screenshot-ja.png" alt="8 個のフォントを一覧に表示し、游ゴシックをプレビューしている FontDrop" width="640">
 </p>
 
+## インストール
+
+[Releases](https://github.com/Capitata-dev/FontDrop/releases/latest) から `FontDrop-1.0.3.exe` をダウンロードして実行してください。
+インストールは不要で、ひとつのファイルだけで動きます。
+
+**動作環境:** Windows 11。ZIP 以外の圧縮ファイルは Windows 11 に付いている `tar` で開き、.NET Framework も
+Windows に最初から入っているものを使うので、ほかに必要なものはありません。
+
+まだコード署名をしていないため、初回の起動時に Windows SmartScreen が確認を求めることがあります。
+
 ## 使い方
 
 1. フォントファイル、圧縮ファイル、フォルダをウィンドウにドロップします。
@@ -58,16 +68,6 @@ FontDrop の処理はすべて PC の中で行われます。ネットワーク�
 圧縮ファイルから取り出したフォントは一時フォルダに置き、FontDrop を閉じると消します。
 詳しくは[プライバシーについて](PRIVACY.md)をご覧ください。
 
-## インストール
-
-[Releases](https://github.com/Canta360/FontDrop/releases/latest) から `FontDrop-1.0.3.exe` をダウンロードして実行してください。
-インストールは不要で、ひとつのファイルだけで動きます。
-
-**動作環境:** Windows 11。ZIP 以外の圧縮ファイルは Windows 11 に付いている `tar` で開き、.NET Framework も
-Windows に最初から入っているものを使うので、ほかに必要なものはありません。
-
-まだコード署名をしていないため、初回の起動時に Windows SmartScreen が確認を求めることがあります。
-
 ## ビルド
 
 SDK やパッケージは不要で、Windows の .NET Framework に付いている C# コンパイラでビルドします。
@@ -79,7 +79,7 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1
 `bin\FontDrop.exe` ができ、続けてセルフテスト（`FontDrop.exe --self-test`）が実行されます。
 アイコンは `tools\make-icon.ps1` で `assets` の PNG から作り直せます。
 リポジトリを共有したときに GitHub が表示する画像は
-`tools\make-social-preview.ps1` で描き直せます（アイコンと英語のスクリーンショットから作ります）。
+`tools\make-social-preview.ps1` で描き直せます。
 
 `v*` のタグを push すると、GitHub Actions がビルドし、`.github/release-notes/<タグ>.md` のノートと
 SHA-256 チェックサムを付けてリリースを公開します。
