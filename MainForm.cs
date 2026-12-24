@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
-using System.Drawing.Text;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -10,26 +9,27 @@ using System.Windows.Forms;
 
 internal sealed class MainForm : Form
 {
-    readonly CheckedListBox fontList = new CheckedListBox();
+    readonly FontListBox fontList = new FontListBox();
     readonly List<FontEntry> entries = new List<FontEntry>();
     readonly HashSet<string> addedSources = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-    readonly Label hint = new Label();
-    readonly Label preview = new Label();
+    readonly DropZone dropZone;
+    readonly Card listCard = new Card { Dock = DockStyle.Fill, Padding = new Padding(10, 8, 10, 10) };
+    readonly TableLayoutPanel content = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1 };
+    readonly FontPreview preview = new FontPreview { Dock = DockStyle.Fill };
     readonly Label previewInfo = new Label();
     readonly Label listStatus = new Label();
     readonly TextBox sample = new TextBox();
-    readonly ComboBox languagePicker = new ComboBox();
-    readonly CheckBox allUsers = new CheckBox();
-    readonly Button addFiles = new Button();
-    readonly Button addFolder = new Button();
-    readonly Button clear = new Button();
-    readonly Button selectAll = new Button();
-    readonly Button selectNone = new Button();
-    readonly Button install = new Button();
-    PrivateFontCollection previewFonts = new PrivateFontCollection();
-    Font previewFont;
+    readonly RoundButton languageButton = new RoundButton(ButtonKind.Quiet);
+    readonly RoundCheckBox allUsers = new RoundCheckBox();
+    readonly RoundButton addFiles = new RoundButton(ButtonKind.Normal);
+    readonly RoundButton addFolder = new RoundButton(ButtonKind.Normal);
+    readonly RoundButton clear = new RoundButton(ButtonKind.Quiet);
+    readonly RoundButton selectAll = new RoundButton(ButtonKind.Quiet);
+    readonly RoundButton selectNone = new RoundButton(ButtonKind.Quiet);
+    readonly RoundButton install = new RoundButton(ButtonKind.Primary);
+    readonly FlowLayoutPanel addButtons = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false };
+    readonly TableLayoutPanel footer = new TableLayoutPanel { Dock = DockStyle.Bottom, Height = 62, ColumnCount = 4, RowCount = 1, Padding = new Padding(16, 6, 16, 14) };
     UiLanguage language;
-    bool changingLanguage;
     bool handedOffToElevated;
     bool loading;
     readonly Queue<string> pendingSources = new Queue<string>();
@@ -39,115 +39,187 @@ internal sealed class MainForm : Form
     public MainForm(UiLanguage initialLanguage)
     {
         language = initialLanguage;
-        AutoScaleDimensions = new SizeF(96F, 96F);
-        AutoScaleMode = AutoScaleMode.Dpi;
-        Font = SystemFonts.MessageBoxFont;
+        SuspendLayout();
+        Font = new Font(SystemFonts.MessageBoxFont.FontFamily, 9.75F);
+        BackColor = Theme.Ground;
+        ForeColor = Theme.Ink;
+        DoubleBuffered = true;
+        dropZone = new DropZone(Font) { Dock = DockStyle.Fill };
         Text = Texts.Get("Title", language);
         try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
-        Width = 820;
-        Height = 520;
-        MinimumSize = new Size(680, 420);
+        ClientSize = new Size(920, 580);
+        MinimumSize = new Size(760, 480);
         StartPosition = FormStartPosition.CenterScreen;
         AllowDrop = true;
         DragEnter += OnDragEnter;
         DragDrop += OnDragDrop;
+        DragLeave += delegate { SetHot(false); };
         BuildLayout();
         ApplyLanguage();
+        AutoScaleDimensions = new SizeF(96F, 96F);
+        AutoScaleMode = AutoScaleMode.Dpi;
+        ResumeLayout(false);
+        PerformLayout();
         FormClosed += delegate
         {
-            DisposePreview();
+            preview.ShowMessage("");
             if (!handedOffToElevated) FontDiscovery.DeleteSessionFolder(FontDiscovery.SessionTemp);
         };
     }
 
     void BuildLayout()
     {
-        Panel header = new Panel { Dock = DockStyle.Top, Height = 82, Padding = new Padding(12, 8, 12, 4) };
-        hint.Dock = DockStyle.Fill;
-        hint.TextAlign = ContentAlignment.MiddleLeft;
-        hint.Font = new Font(Font.FontFamily, 11);
-        languagePicker.Width = 100;
-        languagePicker.DropDownStyle = ComboBoxStyle.DropDownList;
-        languagePicker.Items.Add("日本語");
-        languagePicker.Items.Add("English");
-        languagePicker.Dock = DockStyle.Right;
-        languagePicker.SelectedIndexChanged += delegate
+        Panel header = new Panel { Dock = DockStyle.Top, Height = 62 };
+        header.Paint += PaintLogotype;
+        languageButton.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+        languageButton.Click += delegate
         {
-            if (changingLanguage) return;
-            language = languagePicker.SelectedIndex == 0 ? UiLanguage.Japanese : UiLanguage.English;
+            language = language == UiLanguage.Japanese ? UiLanguage.English : UiLanguage.Japanese;
             ApplyLanguage();
         };
-        header.Controls.Add(hint);
-        header.Controls.Add(languagePicker);
+        header.Controls.Add(languageButton);
+        header.Layout += delegate { languageButton.Location = new Point(header.Width - languageButton.Width - Theme.Px(14), (header.Height - languageButton.Height) / 2); };
 
+        // Left: the fonts.
         fontList.Dock = DockStyle.Fill;
-        fontList.CheckOnClick = true;
         fontList.AllowDrop = true;
         fontList.DragEnter += OnDragEnter;
         fontList.DragDrop += OnDragDrop;
+        fontList.DragLeave += delegate { SetHot(false); };
         fontList.SelectedIndexChanged += delegate { UpdatePreview(); };
-        fontList.ItemCheck += delegate { BeginInvoke((Action)UpdateSelectionStatus); };
-        fontList.HorizontalScrollbar = true;
+        fontList.ItemCheck += delegate { if (IsHandleCreated) BeginInvoke((Action)UpdateSelectionStatus); };
         selectAll.Click += delegate { SetAllChecked(true); };
         selectNone.Click += delegate { SetAllChecked(false); };
-        selectAll.Width = 78;
-        selectNone.Width = 92;
         listStatus.Dock = DockStyle.Fill;
-        listStatus.TextAlign = ContentAlignment.MiddleRight;
-        Panel listFooter = new Panel { Dock = DockStyle.Bottom, Height = 34, Padding = new Padding(4, 3, 4, 3) };
-        FlowLayoutPanel listActions = new FlowLayoutPanel { Dock = DockStyle.Left, Width = 180, WrapContents = false };
-        listActions.Controls.Add(selectAll);
-        listActions.Controls.Add(selectNone);
-        listFooter.Controls.Add(listStatus);
-        listFooter.Controls.Add(listActions);
-        Panel listPanel = new Panel { Dock = DockStyle.Fill, Padding = new Padding(8) };
-        listPanel.Controls.Add(fontList);
-        listPanel.Controls.Add(listFooter);
+        listStatus.TextAlign = ContentAlignment.MiddleLeft;
+        listStatus.AutoEllipsis = true;
+        listStatus.ForeColor = Theme.Muted;
+        TableLayoutPanel listHeader = new TableLayoutPanel { Dock = DockStyle.Top, Height = 36, ColumnCount = 3, RowCount = 1, Padding = new Padding(4, 0, 0, 0) };
+        listHeader.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        listHeader.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        listHeader.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        listHeader.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        listHeader.Controls.Add(listStatus, 0, 0);
+        listHeader.Controls.Add(selectAll, 1, 0);
+        listHeader.Controls.Add(selectNone, 2, 0);
+        listCard.Controls.Add(fontList);
+        listCard.Controls.Add(listHeader);
 
+        // Right: what the selected font looks like.
         sample.Dock = DockStyle.Top;
-        sample.Height = 28;
+        sample.BorderStyle = BorderStyle.None;
+        sample.BackColor = Theme.Surface;
+        sample.ForeColor = Theme.Ink;
         sample.TextChanged += delegate { preview.Text = sample.Text; };
-        preview.Dock = DockStyle.Fill;
-        preview.TextAlign = ContentAlignment.MiddleCenter;
-        preview.Padding = new Padding(12);
-        preview.AutoEllipsis = true;
+        Panel sampleBox = new Panel { Dock = DockStyle.Top, Height = 36, Padding = new Padding(8, 8, 8, 0) };
+        sampleBox.Paint += PaintSampleLine;
+        sample.GotFocus += delegate { sampleBox.Invalidate(); };
+        sample.LostFocus += delegate { sampleBox.Invalidate(); };
+        sampleBox.Controls.Add(sample);
         previewInfo.Dock = DockStyle.Bottom;
-        previewInfo.Height = 46;
-        previewInfo.TextAlign = ContentAlignment.MiddleCenter;
-        Panel previewPanel = new Panel { Dock = DockStyle.Fill, Padding = new Padding(8) };
-        previewPanel.Controls.Add(preview);
-        previewPanel.Controls.Add(previewInfo);
-        previewPanel.Controls.Add(sample);
-        SplitContainer split = new SplitContainer { Dock = DockStyle.Fill };
-        Load += delegate { split.SplitterDistance = split.Width / 2; };
-        split.Panel1.Controls.Add(listPanel);
-        split.Panel2.Controls.Add(previewPanel);
+        previewInfo.Height = 30;
+        previewInfo.TextAlign = ContentAlignment.MiddleLeft;
+        previewInfo.Padding = new Padding(5, 0, 5, 0);
+        previewInfo.AutoEllipsis = true;
+        previewInfo.UseMnemonic = false;
+        previewInfo.ForeColor = Theme.Muted;
+        Card previewCard = new Card { Dock = DockStyle.Fill, Padding = new Padding(12, 8, 12, 8) };
+        previewCard.Controls.Add(preview);
+        previewCard.Controls.Add(previewInfo);
+        previewCard.Controls.Add(sampleBox);
+        listCard.Margin = new Padding(0, 0, 5, 0);
+        previewCard.Margin = new Padding(5, 0, 0, 0);
+        content.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 46));
+        content.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 54));
+        content.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        content.Controls.Add(listCard, 0, 0);
+        content.Controls.Add(previewCard, 1, 0);
 
-        addFiles.Width = 108;
-        addFolder.Width = 88;
-        clear.Width = 70;
-        install.Width = 105;
         addFiles.Click += delegate { SelectFiles(); };
         addFolder.Click += delegate { SelectFolder(); };
         clear.Click += delegate { ClearList(); };
         install.Click += delegate { StartInstall(); };
-        allUsers.AutoSize = true;
-        FlowLayoutPanel footer = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 46, Padding = new Padding(10, 7, 10, 5) };
-        footer.Controls.Add(addFiles);
-        footer.Controls.Add(addFolder);
-        footer.Controls.Add(clear);
-        footer.Controls.Add(allUsers);
-        footer.Controls.Add(install);
+        addButtons.Controls.Add(addFiles);
+        addButtons.Controls.Add(addFolder);
+        addButtons.Anchor = AnchorStyles.Left;
+        addButtons.Margin = new Padding(0);
+        allUsers.Anchor = AnchorStyles.Right;
+        allUsers.Margin = new Padding(0, 0, 14, 0);
+        install.Anchor = AnchorStyles.Right;
+        install.Margin = new Padding(0);
+        footer.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        footer.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        footer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        footer.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        footer.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        footer.Controls.Add(clear, 1, 0);
+        footer.Controls.Add(allUsers, 2, 0);
+        footer.Controls.Add(install, 3, 0);
 
-        Controls.Add(split);
+        dropZone.Layout += delegate
+        {
+            if (addButtons.Parent == dropZone)
+                addButtons.Location = new Point((dropZone.Width - addButtons.Width + Theme.Px(8)) / 2, dropZone.ContentBottom);
+        };
+        Panel body = new Panel { Dock = DockStyle.Fill, Padding = new Padding(16, 0, 16, 6) };
+        body.Controls.Add(dropZone);
+        body.Controls.Add(content);
+        Controls.Add(body);
         Controls.Add(header);
         Controls.Add(footer);
+        UpdateView();
+    }
+
+    // An empty list shows the drop zone; otherwise the list, the preview and the install button.
+    void UpdateView()
+    {
+        bool empty = entries.Count == 0;
+        Control home = empty ? (Control)dropZone : footer;
+        if (addButtons.Parent != home)
+        {
+            if (empty) dropZone.Controls.Add(addButtons);
+            else footer.Controls.Add(addButtons, 0, 0);
+        }
+        dropZone.Visible = empty;
+        content.Visible = !empty;
+        clear.Visible = allUsers.Visible = install.Visible = !empty;
+        footer.Visible = !empty;
+        dropZone.PerformLayout();
+    }
+
+    void PaintLogotype(object sender, PaintEventArgs e)
+    {
+        Control header = (Control)sender;
+        if (Theme.Logotype == null)
+        {
+            using (Font font = new Font(Font.FontFamily, 16F, FontStyle.Bold))
+                TextRenderer.DrawText(e.Graphics, "FontDrop", font, new Rectangle(Theme.Px(18), 0, header.Width / 2, header.Height), Theme.Ink, TextFormatFlags.VerticalCenter);
+            return;
+        }
+        int height = Theme.Px(34), width = height * Theme.Logotype.Width / Theme.Logotype.Height;
+        e.Graphics.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+        e.Graphics.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.HighQuality;
+        e.Graphics.DrawImage(Theme.Logotype, new Rectangle(Theme.Px(20), (header.Height - height) / 2 + Theme.Px(3), width, height));
+    }
+
+    void PaintSampleLine(object sender, PaintEventArgs e)
+    {
+        Control box = (Control)sender;
+        RectangleF line = new RectangleF(Theme.Px(8), box.Height - Theme.Px(2), box.Width - Theme.Px(16), Theme.Px(sample.Focused ? 2 : 1));
+        if (sample.Focused) using (Brush ink = Theme.InkBrush(line, 0F)) e.Graphics.FillRectangle(ink, line);
+        else using (Brush gray = new SolidBrush(Theme.Line)) e.Graphics.FillRectangle(gray, line);
+    }
+
+    void SetHot(bool hot)
+    {
+        dropZone.Hot = hot;
+        listCard.Hot = hot;
     }
 
     void ApplyLanguage()
     {
         Text = Texts.Get("Title", language);
-        hint.Text = Texts.Get("DropHint", language) + "\r\n" + Texts.Get("DropHint2", language);
+        UpdateDropText();
         addFiles.Text = Texts.Get("Files", language);
         addFolder.Text = Texts.Get("Folder", language);
         clear.Text = Texts.Get("Clear", language);
@@ -155,16 +227,18 @@ internal sealed class MainForm : Form
         selectNone.Text = Texts.Get("SelectNone", language);
         install.Text = Texts.Get("Install", language);
         allUsers.Text = Texts.Get("AllUsers", language);
+        languageButton.Text = language == UiLanguage.Japanese ? "English" : "日本語";
+        fontList.AccessibleName = Texts.Get("FontList", language);
+        sample.AccessibleName = Texts.Get("SampleText", language);
         if (String.IsNullOrEmpty(sample.Text) || sample.Text == Texts.Get("Sample", language == UiLanguage.Japanese ? UiLanguage.English : UiLanguage.Japanese))
             sample.Text = Texts.Get("Sample", language);
-        if (languagePicker.SelectedIndex != (language == UiLanguage.Japanese ? 0 : 1))
-        {
-            changingLanguage = true;
-            languagePicker.SelectedIndex = language == UiLanguage.Japanese ? 0 : 1;
-            changingLanguage = false;
-        }
         UpdatePreview();
         UpdateSelectionStatus();
+    }
+
+    void UpdateDropText()
+    {
+        dropZone.SetText(Texts.Get("DropHint", language), Texts.Get("DropHint2", language));
     }
 
     void SelectFiles()
@@ -182,10 +256,12 @@ internal sealed class MainForm : Form
     void OnDragEnter(object sender, DragEventArgs e)
     {
         e.Effect = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
+        SetHot(e.Effect != DragDropEffects.None);
     }
 
     void OnDragDrop(object sender, DragEventArgs e)
     {
+        SetHot(false);
         AddSources((string[])e.Data.GetData(DataFormats.FileDrop));
     }
 
@@ -215,7 +291,9 @@ internal sealed class MainForm : Form
             SetBusy(true);
         }
         string source = pendingSources.Dequeue();
-        listStatus.Text = String.Format(Texts.Get("Loading", language), Path.GetFileName(source.TrimEnd(Path.DirectorySeparatorChar)));
+        string status = String.Format(Texts.Get("Loading", language), Path.GetFileName(source.TrimEnd(Path.DirectorySeparatorChar)));
+        listStatus.Text = status;
+        dropZone.SetText(status, "");
         Task.Factory.StartNew(() => FontDiscovery.Inspect(source)).ContinueWith(task =>
         {
             if (IsDisposed || !IsHandleCreated) return;
@@ -243,6 +321,8 @@ internal sealed class MainForm : Form
             fontList.Items.Add(entry, true);
         }
         fontList.EndUpdate();
+        UpdateView();
+        if (fontList.SelectedIndex < 0 && entries.Count > 0) fontList.SelectedIndex = 0;
         // Let the same source be added again; fonts already listed are not repeated.
         if (found.Problems.Count > 0) addedSources.Remove(source);
         loadProblems.AddRange(found.Problems);
@@ -259,6 +339,7 @@ internal sealed class MainForm : Form
     {
         loading = false;
         SetBusy(false);
+        UpdateDropText();
         UpdateSelectionStatus();
         List<string> empty = new List<string>(loadEmpty);
         List<ArchiveProblem> problems = new List<ArchiveProblem>(loadProblems);
@@ -287,6 +368,7 @@ internal sealed class MainForm : Form
         addedSources.Clear();
         fontList.Items.Clear();
         UpdatePreview();
+        UpdateView();
         UpdateSelectionStatus();
         FontDiscovery.DeleteSessionFolder(FontDiscovery.SessionTemp);
     }
@@ -305,34 +387,16 @@ internal sealed class MainForm : Form
 
     void UpdatePreview()
     {
-        DisposePreview();
         int index = fontList.SelectedIndex;
+        previewInfo.Text = "";
         if (index < 0 || index >= entries.Count)
         {
-            preview.Font = new Font(Font.FontFamily, 24);
-            previewInfo.Text = Texts.Get("PreviewPlaceholder", language);
+            preview.ShowMessage(Texts.Get("PreviewPlaceholder", language));
             return;
         }
-        try
-        {
-            FontEntry entry = entries[index];
-            previewFonts = new PrivateFontCollection();
-            previewFonts.AddFontFile(entry.SourcePath);
-            if (previewFonts.Families.Length == 0) throw new InvalidDataException("No font family found.");
-            previewFont = new Font(previewFonts.Families[0], 26, FontStyle.Regular);
-            preview.Font = previewFont;
-            previewInfo.Text = entry.DisplayName;
-        }
-        catch (Exception ex)
-        {
-            previewInfo.Text = Texts.Get("PreviewError", language) + ex.Message;
-        }
-    }
-
-    void DisposePreview()
-    {
-        if (previewFont != null) { previewFont.Dispose(); previewFont = null; }
-        if (previewFonts != null) { previewFonts.Dispose(); previewFonts = new PrivateFontCollection(); }
+        previewInfo.Text = entries[index].DisplayName;
+        try { preview.ShowFont(entries[index].SourcePath); }
+        catch (Exception ex) { preview.ShowMessage(Texts.Get("PreviewError", language) + ex.Message); }
     }
 
     void StartInstall()
@@ -385,7 +449,7 @@ internal sealed class MainForm : Form
         selectNone.Enabled = !busy;
         install.Enabled = !busy;
         allUsers.Enabled = !busy;
-        languagePicker.Enabled = !busy;
+        languageButton.Enabled = !busy;
         Cursor = busy && loading ? Cursors.AppStarting : Cursors.Default;
     }
 
