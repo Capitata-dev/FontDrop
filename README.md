@@ -25,6 +25,18 @@
   <img src="docs/images/screenshot-en.png" alt="FontDrop with eight fonts in the list and Yu Gothic shown in the preview" width="640">
 </p>
 
+## Install
+
+Download `FontDrop-1.0.3.exe` from [Releases](https://github.com/Capitata-dev/FontDrop/releases/latest)
+and run it. There is nothing to install: it is a single program.
+
+**Requirements:** Windows 11. FontDrop opens archives other than ZIP with the
+`tar` that comes with Windows 11, and uses the .NET Framework that is
+already part of Windows; nothing else is needed.
+
+The program is not code-signed yet, so Windows SmartScreen may ask you to
+confirm before it runs.
+
 ## How it works
 
 1. Drop font files, archives or folders onto the window, or pick them
@@ -65,18 +77,6 @@ network, has no account and no telemetry, and keeps no settings or history.
 Fonts taken out of archives wait in a temporary folder that is removed when
 you close FontDrop. See [the privacy notice](PRIVACY.md).
 
-## Install
-
-Download `FontDrop-1.0.3.exe` from [Releases](https://github.com/Canta360/FontDrop/releases/latest)
-and run it. There is nothing to install: it is a single program.
-
-**Requirements:** Windows 11. FontDrop opens archives other than ZIP with the
-`tar` that comes with Windows 11, and uses the .NET Framework that is
-already part of Windows; nothing else is needed.
-
-The program is not code-signed yet, so Windows SmartScreen may ask you to
-confirm before it runs.
-
 ## Build
 
 No SDK or packages are needed; the build uses the C# compiler that comes
@@ -88,8 +88,8 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1
 
 This writes `bin\FontDrop.exe` and runs its self-test
 (`FontDrop.exe --self-test`). `tools\make-icon.ps1` rebuilds the icon from
-the PNGs in `assets`, and `tools\make-social-preview.ps1` redraws the image GitHub shows when the
-repository is shared, from the icon and the English screenshot.
+the PNGs in `assets`, and `tools\make-social-preview.ps1` redraws the image
+GitHub shows when the repository is shared.
 
 Pushing a `v*` tag builds the program on GitHub Actions and publishes a
 release with its SHA-256 checksum, using the notes in
@@ -100,6 +100,7 @@ release with its SHA-256 checksum, using the notes in
 | Path | Contents |
 | --- | --- |
 | `MainForm.cs` | The window: the font list, preview and install buttons. |
+| `Theme.cs` | Colors, buttons, the drop area, the list and the preview drawing. |
 | `FontDiscovery.cs` | Finds fonts in files, folders and archives, including archives inside archives. |
 | `FontInstaller.cs` | Copies fonts into place and registers them with Windows. |
 | `Localization.cs` | Japanese and English text. |
