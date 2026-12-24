@@ -1,8 +1,13 @@
 <p align="center">
-  <img src="docs/images/icon.png" alt="FontDrop" width="96">
+  <img src="docs/images/icon.png" alt="" width="128">
 </p>
 
-<h1 align="center">FontDrop</h1>
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/logotype-dark.svg">
+    <img src="docs/images/logotype-light.svg" alt="FontDrop" width="280">
+  </picture>
+</h1>
 
 <p align="center">
   Windows 用の、フォントをまとめてインストールするツール。<br>
@@ -24,11 +29,11 @@
 
 1. フォントファイル、圧縮ファイル、フォルダをウィンドウにドロップします。
    「ファイル...」「フォルダ...」から選ぶこともできます。フォルダはサブフォルダまで探します。
-2. フォントをクリックするとプレビューが表示されます。上の欄でサンプルの文字を変えられます。
-3. いらないもののチェックを外して、「インストール」を押します。
+2. フォントの名前をクリックするとプレビューが表示されます。上の欄でサンプルの文字を変えられます。
+3. いらないものは左のチェックを外して、「インストール」を押します。
 
 インストール先は現在のユーザーなので、管理者権限はいりません。PC のすべてのユーザーに入れたいときは、
-先に「管理者権限で全ユーザー用にインストール」にチェックを入れてください。コピーの前に Windows が確認を求めます。
+先に「全ユーザー用にインストール（管理者）」にチェックを入れてください。コピーの前に Windows が確認を求めます。
 すでにインストールされているフォントはスキップします。
 
 対応フォント: `.ttf`、`.otf`、`.ttc`、`.fon`、`.fnt`（単体、または次の圧縮ファイルの中）
@@ -45,7 +50,7 @@
 ZIP の中の 7z のように、圧縮ファイルの中の圧縮ファイルも 3 階層まで開きます。
 パスワード付きや壊れたものは飛ばし、ほかのフォントを追加したあとで、どれを開けなかったかをお知らせします。
 
-画面は Windows の表示言語に合わせて日本語か英語で表示され、右上のメニューで切り替えられます。
+画面は Windows の表示言語に合わせて日本語か英語で表示され、右上のボタンで切り替えられます。
 
 ## プライバシー
 
@@ -55,7 +60,7 @@ FontDrop の処理はすべて PC の中で行われます。ネットワーク�
 
 ## インストール
 
-[Releases](https://github.com/Canta360/FontDrop/releases/latest) から `FontDrop-1.0.2.exe` をダウンロードして実行してください。
+[Releases](https://github.com/Canta360/FontDrop/releases/latest) から `FontDrop-1.0.3.exe` をダウンロードして実行してください。
 インストールは不要で、ひとつのファイルだけで動きます。
 
 **動作環境:** Windows 11。ZIP 以外の圧縮ファイルは Windows 11 に付いている `tar` で開き、.NET Framework も
@@ -72,7 +77,8 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1
 ```
 
 `bin\FontDrop.exe` ができ、続けてセルフテスト（`FontDrop.exe --self-test`）が実行されます。
-アイコンは `tools\make-icon.ps1` で、リポジトリを共有したときに GitHub が表示する画像は
+アイコンは `tools\make-icon.ps1` で `assets` の PNG から作り直せます。
+リポジトリを共有したときに GitHub が表示する画像は
 `tools\make-social-preview.ps1` で描き直せます（アイコンと英語のスクリーンショットから作ります）。
 
 `v*` のタグを push すると、GitHub Actions がビルドし、`.github/release-notes/<タグ>.md` のノートと

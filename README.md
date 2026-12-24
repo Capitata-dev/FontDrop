@@ -1,8 +1,13 @@
 <p align="center">
-  <img src="docs/images/icon.png" alt="FontDrop" width="96">
+  <img src="docs/images/icon.png" alt="" width="128">
 </p>
 
-<h1 align="center">FontDrop</h1>
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/logotype-dark.svg">
+    <img src="docs/images/logotype-light.svg" alt="FontDrop" width="280">
+  </picture>
+</h1>
 
 <p align="center">
   Batch font installer for Windows.<br>
@@ -25,9 +30,9 @@
 1. Drop font files, archives or folders onto the window, or pick them
    with **Files...** and **Folder...**. Folders are searched with
    their subfolders.
-2. Click a font to preview it. The sample text at the top of the preview
+2. Click a font's name to preview it. The sample text at the top of the preview
    can be changed.
-3. Uncheck anything you do not want, then press **Install**.
+3. Clear the check box of anything you do not want, then press **Install**.
 
 Fonts are installed for the current user, so no administrator rights are
 needed. To install for everyone on the PC, check **Install for all users
@@ -51,7 +56,7 @@ three levels deep. Password-protected or damaged archives are skipped, and
 FontDrop tells you which ones after adding everything else.
 
 The window is in Japanese or English, following Windows; you can switch it
-from the menu in the top right.
+with the button in the top right.
 
 ## Privacy
 
@@ -62,7 +67,7 @@ you close FontDrop. See [the privacy notice](PRIVACY.md).
 
 ## Install
 
-Download `FontDrop-1.0.2.exe` from [Releases](https://github.com/Canta360/FontDrop/releases/latest)
+Download `FontDrop-1.0.3.exe` from [Releases](https://github.com/Canta360/FontDrop/releases/latest)
 and run it. There is nothing to install: it is a single program.
 
 **Requirements:** Windows 11. FontDrop opens archives other than ZIP with the
@@ -82,8 +87,8 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1
 ```
 
 This writes `bin\FontDrop.exe` and runs its self-test
-(`FontDrop.exe --self-test`). `tools\make-icon.ps1` redraws the icon, and
-`tools\make-social-preview.ps1` redraws the image GitHub shows when the
+(`FontDrop.exe --self-test`). `tools\make-icon.ps1` rebuilds the icon from
+the PNGs in `assets`, and `tools\make-social-preview.ps1` redraws the image GitHub shows when the
 repository is shared, from the icon and the English screenshot.
 
 Pushing a `v*` tag builds the program on GitHub Actions and publishes a
@@ -99,9 +104,9 @@ release with its SHA-256 checksum, using the notes in
 | `FontInstaller.cs` | Copies fonts into place and registers them with Windows. |
 | `Localization.cs` | Japanese and English text. |
 | `Program.cs` | Start-up, the administrator install and the self-test. |
-| `assets` | The icon. |
-| `docs/images` | Screenshots, the social preview image and the Capitata logo. |
-| `tools` | Scripts that draw the icon and the social preview image. |
+| `assets` | The icon and the artwork it is built from. |
+| `docs/images` | Screenshots, the social preview image and the FontDrop and Capitata logos. |
+| `tools` | Scripts that build the icon and the social preview image. |
 
 ## License
 
